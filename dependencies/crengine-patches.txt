@@ -26,3 +26,4 @@ crengine-figure-breaks.patch
 crengine-hungarian-extended.patch
 crengine-hungarian-width.patch
 crengine-hungarian-optical-hyphen.patch
+crengine-hungarian-fixed-leading-gap.patch

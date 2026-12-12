@@ -71,6 +71,28 @@ int main(int argc, char **argv)
     EngineDocument model(kobalt::test::readerFonts());
     open(model, prose, {}, { { "text_alignment", "justify" } });
     const auto original = model.image(0);
+    // Leading dialogue/list gaps should have the same appearance with
+    // ordinary, nonbreaking, narrow nonbreaking, thin or missing spacing.
+    for (const QByteArray marker : { QByteArray("–"), QByteArray("—"), QByteArray("12.)"),
+                                     QByteArray("A.)"), QByteArray("•") }) {
+        QImage reference;
+        for (const QByteArray gap : { QByteArray(" "), QByteArray("&#160;"),
+                                      QByteArray("&#8239;"), QByteArray("&#8201;") }) {
+            EngineDocument fixed(kobalt::test::readerFonts());
+            open(fixed, "<p>" + marker + gap + "Firstmarker.</p>", {},
+                 { { "text_alignment", "left" }, { "word_spacing", 70 } }, { 530, 320 });
+            if (reference.isNull())
+                reference = fixed.image(0);
+            else
+                require(fixed.image(0) == reference, "Leading marker gap varies by source space");
+        }
+        if (marker == "–" || marker == "—") {
+            EngineDocument missing(kobalt::test::readerFonts());
+            open(missing, "<p>" + marker + "Firstmarker.</p>", {},
+                 { { "text_alignment", "left" }, { "word_spacing", 70 } }, { 530, 320 });
+            require(missing.image(0) == reference, "Missing dialogue gap not repaired");
+        }
+    }
     const auto anchor = model.position();
     const int pages = model.pages();
     require(model.state().value("justification_tracking").toInt(-1) == 0

@@ -34,6 +34,86 @@ lString32 cre(const QString &s)
     return Utf8ToUnicode(s.toUtf8().constData());
 }
 
+// Normalize missing dialogue spacing without flattening inline styles. The
+// native formatter separately locks the natural gap across all source runs.
+void repairLeadingDialogueSpace(ldomDocument *doc)
+{
+    if (!doc || !doc->getRootNode())
+        return;
+    const auto pId = doc->getElementNameIndex("p");
+    const auto liId = doc->getElementNameIndex("li");
+    QVector<ldomNode *> pending{doc->getRootNode()};
+    while (!pending.isEmpty()) {
+        auto *node = pending.takeLast();
+        if (!node || !node->isElement())
+            continue;
+        for (int i = node->getChildCount() - 1; i >= 0; --i)
+            pending.append(node->getChildNode(i));
+        if (node->getNodeId() != pId && node->getNodeId() != liId)
+            continue;
+        const auto style = node->getStyle();
+        if (!style.isNull() && (style->white_space == css_ws_pre ||
+                               style->white_space == css_ws_pre_wrap ||
+                               css_wm_is_vertical(style->writing_mode)))
+            continue;
+        // Only examine the first two meaningful characters in source order.
+        // Do not walk into a second block, image, explicit break or drop-cap box.
+        QVector<ldomNode *> runs;
+        for (int i = node->getChildCount() - 1; i >= 0; --i)
+            runs.append(node->getChildNode(i));
+        ldomNode *markerNode = nullptr;
+        int markerOffset = -1;
+        QChar marker, next;
+        bool foundNext = false;
+        while (!runs.isEmpty() && !foundNext) {
+            auto *item = runs.takeLast();
+            if (!item)
+                continue;
+            if (item->isText()) {
+                const auto value = qstring(item->getText());
+                for (int j = 0; j < value.size(); ++j) {
+                    const auto ch = value.at(j);
+                    if (!markerNode) {
+                        if (ch.isSpace())
+                            continue;
+                        if (ch != QChar(0x2013) && ch != QChar(0x2014) && ch != QChar('-'))
+                            break;
+                        markerNode = item;
+                        markerOffset = j;
+                        marker = ch;
+                    } else {
+                        next = ch;
+                        foundNext = true;
+                        break;
+                    }
+                }
+                if (!markerNode && !value.trimmed().isEmpty())
+                    break;
+            } else if (item->isElement()) {
+                const auto name = qstring(item->getNodeName());
+                if (name != "span" && name != "a" && name != "b" && name != "strong" &&
+                    name != "i" && name != "em" && name != "small" && name != "sup" &&
+                    name != "sub" && name != "u")
+                    break;
+                for (int j = item->getChildCount() - 1; j >= 0; --j)
+                    runs.append(item->getChildNode(j));
+            }
+        }
+        if (!markerNode || !foundNext)
+            continue;
+        // Do not convert a leading negative number or hyphenated word.
+        if (marker == QChar('-') && !next.isSpace())
+            continue;
+        auto value = qstring(markerNode->getText());
+        if (marker == QChar('-'))
+            value[markerOffset] = QChar(0x2013);
+        if (!next.isSpace())
+            value.insert(markerOffset + 1, QChar(' '));
+        if (value != qstring(markerNode->getText()))
+            markerNode->modify()->setText(cre(value));
+    }
+}
+
 // Rejoin short publisher-separated introductory lines while their floated initial
 // is still active. Do this before pagination: rendered floatBox wrappers and
 // geometry do not reliably identify the original XHTML paragraph boundary.
@@ -663,6 +743,7 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
             root->initNodeStyleRecursive(nullptr);
             stylesheet->pop();
         }
+        repairLeadingDialogueSpace(document);
         markBodyAlignment(document);
         // Preserve the first paragraph's active drop-cap float across a short
         // publisher-created paragraph break by replacing it with <br>.
