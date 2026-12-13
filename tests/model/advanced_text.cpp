@@ -73,10 +73,10 @@ int main(int argc, char **argv)
     const auto original = model.image(0);
     // Leading dialogue/list gaps should have the same appearance with
     // ordinary, nonbreaking, narrow nonbreaking, thin or missing spacing.
-    for (const QByteArray marker : { QByteArray("–"), QByteArray("—"), QByteArray("12.)"),
+    for (const QByteArray &marker : { QByteArray("–"), QByteArray("—"), QByteArray("12.)"),
                                      QByteArray("A.)"), QByteArray("•") }) {
         QImage reference;
-        for (const QByteArray gap : { QByteArray(" "), QByteArray("&#160;"),
+        for (const QByteArray &gap : { QByteArray(" "), QByteArray("&#160;"),
                                       QByteArray("&#8239;"), QByteArray("&#8201;") }) {
             EngineDocument fixed(kobalt::test::readerFonts());
             open(fixed, "<p>" + marker + gap + "Firstmarker.</p>", {},
