@@ -535,7 +535,7 @@ void Reader::renderStylingSamples(int requested)
             // the text to see first-line indentation and continuation lines.
             request.settings["font_pixels"] = readingPixels(30);
             request.settings["paragraph_indent"] = settingsParagraphIndent;
-    settings["fixed_dialogue_gap"] = settingsFixedDialogueGap;
+            request.settings["fixed_dialogue_gap"] = settingsFixedDialogueGap;
             const int margin = readingPixels(96), paper = readingPixels(64);
             request.settings["margin_pixels"] = margin;
             request.cropOrigin = { margin - paper, styleSampleReadingArea().top() };

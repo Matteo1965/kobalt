@@ -476,7 +476,7 @@ void EngineDocument::setDocumentCache(QString directory, QByteArray fingerprint,
 
 QByteArray EngineDocument::documentCachePolicy() const
 {
-    const auto policy = fixedDialogueGap_ ? cachePolicy_ : cachePolicy_ + ":fixed-leading-gap-off-v1";
+    const auto policy = fixedDialogueGap_ ? cachePolicy_ : cachePolicy_ + ":fixed-leading-gap-off-v2";
     // Detect CSS edits for cache reuse only. User CSS is never an installation asset.
     if (userStyleSheet_.isEmpty()) {
         return policy;

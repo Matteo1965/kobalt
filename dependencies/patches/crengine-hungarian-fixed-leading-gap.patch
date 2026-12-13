@@ -1,6 +1,25 @@
 --- a/crengine/src/lvtextfm.cpp
 +++ b/crengine/src/lvtextfm.cpp
-@@ -4761,7 +4761,8 @@
+@@ -2358,7 +2358,17 @@
+                                     keep_checking = true;
+                                 }
+                                 if ( first_word_len == 1 ) { // Previous word is a single char
+-                                    if ( k > 0 && isLeftPunctuation(m_text[k-1]) ) {
++                                    // The stock CREngine heuristic also locks dialogue punctuation.
++                                    // Respect the HE toggle for its supported markers without changing
++                                    // normal quotation marks, footnotes, or preformatted-space locks.
++                                    const lChar32 marker = k > 0 ? m_text[start+k-1] : 0;
++                                    const bool dialogue = marker == 0x2013 || marker == 0x2014 ||
++                                                          marker == '-' || marker == 0x2022;
++                                    auto *node = k > 0 && m_srcs[start+k-1]
++                                            ? (ldomNode *)m_srcs[start+k-1]->object : nullptr;
++                                    const bool fixedGap = !dialogue || !node ||
++                                            node->getDocument()->getProps()->getIntDef("kobalt.fixed.dialogue.gap", 1) != 0;
++                                    if ( fixedGap && k > 0 && isLeftPunctuation(m_text[k-1]) ) {
+                                         // This space follows one of the common opening quotation marks or
+                                         // dashes used to introduce a quotation or a part of a dialog:
+                                         // https://en.wikipedia.org/wiki/Quotation_mark
+@@ -4761,7 +4771,8 @@
                                  trimVerticalLineEndSpaces(srcline, word);
                          }
                      }
@@ -10,7 +29,7 @@
                          // Current word starts with a space (looks like this should not happen):
                          // we can increase the space between previous word and this one if needed
                          //if ( word->t.len<2 || fmt->m_text[i-1]!=UNICODE_NO_BREAK_SPACE || fmt->m_text[i-2]!=UNICODE_NO_BREAK_SPACE)
-@@ -5238,7 +5239,8 @@
+@@ -5238,7 +5249,8 @@
  // (~line 4640 pre-f8b0bbe1).  Member -> free function as above.
  // -----------------------------------------------------------------------------
  int getMaxCondensedSpaceTruncation(LVFormatter* fmt, int pos) {
@@ -20,7 +39,7 @@
              return 0;
          if (fmt->m_pbuffer->min_space_condensing_percent==100)
              return 0;
-@@ -5427,17 +5429,105 @@
+@@ -5427,17 +5439,105 @@
  // 4692 pre-f8b0bbe1).  Member -> free function as above.  The vertical-mode
  // sibling is processParagraphVertical in lvtextfm_vert.cpp.
  // -----------------------------------------------------------------------------

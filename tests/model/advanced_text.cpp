@@ -113,6 +113,35 @@ int main(int argc, char **argv)
                         && toggled.image(0) == onImage,
                 "Re-enabling fixed dialogue did not restore fixed rendering");
     }
+    // Ordinary source spaces must also become expandable when the switch is off.
+    // The old engine already locked a leading dash, so missing-space tests
+    // alone could pass even when this legacy lock was still active.
+    {
+        const QByteArray body = "<p>– Firstmarker "
+                + QByteArray("amber birch cedar dogwood hazel oak. ").repeated(12) + "</p>";
+        bool differentGap = false;
+        for (int width : { 490, 530, 570, 610 }) {
+            EngineDocument fixed(kobalt::test::readerFonts());
+            open(fixed, body, {}, { { "text_alignment", "justify" },
+                                    { "fixed_dialogue_gap", true },
+                                    { "word_spacing", 100 } }, { width, 420 });
+            const auto firstX = [&fixed]() {
+                const auto hits = fixed.searchPage("Firstmarker", 0).hits;
+                require(!hits.isEmpty(), "Dialogue sample missing");
+                const auto rects = fixed.rangeRects(hits.first().start, hits.first().end);
+                require(!rects.isEmpty(), "Dialogue sample has no geometry");
+                return rects.first().left();
+            };
+            const int enabledX = firstX();
+            require(fixed.applyAppearance({ { "fixed_dialogue_gap", false } }),
+                    "Cannot disable normal dialogue spacing");
+            differentGap |= firstX() != enabledX;
+            require(fixed.applyAppearance({ { "fixed_dialogue_gap", true } })
+                            && firstX() == enabledX,
+                    "Re-enabling fixed dialogue changed the first word position");
+        }
+        require(differentGap, "Ordinary dialogue space remains locked even when disabled");
+    }
     const auto anchor = model.position();
     const int pages = model.pages();
     require(model.state().value("justification_tracking").toInt(-1) == 0
