@@ -130,7 +130,38 @@ int main()
             "Dictionary UI preferences invalidated the book layout");
     // Appearance settings decide the layout. The list must stay complete, because a
     // missing key would let a retained layout survive a changed setting.
-    require(appearance::keys.size() == 36, "The appearance keys changed without this check");
+    require(appearance::keys.size() == 37, "The appearance keys changed without this check");
+    require(appearance::bookDefaults({}).value("fixed_dialogue_gap").toBool(false),
+            "Older settings lost enabled fixed dialogue spacing");
+    for (bool enabled : { false, true }) {
+        const auto preferences = appearance::cleanPreferences({ { "fixed_dialogue_gap", enabled } });
+        require(preferences.contains("fixed_dialogue_gap")
+                        && preferences.value("fixed_dialogue_gap").toBool() == enabled,
+                "Fixed dialogue preference was not preserved");
+        QJsonObject book{ { "font_pixels", 40 }, { "fixed_dialogue_gap", !enabled } };
+        appearance::applyBookDefaults(book, appearance::bookDefaults(preferences));
+        require(book.value("fixed_dialogue_gap").toBool() == enabled,
+                "Stale book state replaced global fixed dialogue preference");
+        QJsonObject copied;
+        appearance::copy(copied, book);
+        require(copied.value("fixed_dialogue_gap").toBool() == enabled
+                        && copied.contains("fixed_dialogue_gap"),
+                "Appearance copy lost fixed dialogue preference");
+        QJsonObject remembered;
+        appearance::rememberTextLayout(remembered, book);
+        require(!remembered.value(appearance::lastTextLayoutKey).toObject()
+                         .contains("fixed_dialogue_gap"),
+                "Global fixed dialogue preference entered text inheritance");
+    }
+    for (const auto &invalid : { QJsonValue(), QJsonValue("false"), QJsonValue(0) }) {
+        const auto cleaned = appearance::cleanPreferences({ { "fixed_dialogue_gap", invalid } });
+        require(!cleaned.contains("fixed_dialogue_gap")
+                        && appearance::bookDefaults(cleaned).value("fixed_dialogue_gap").toBool(),
+                "Invalid fixed dialogue preference did not default on");
+    }
+    require(!appearance::same({ { "fixed_dialogue_gap", true } },
+                              { { "fixed_dialogue_gap", false } }),
+            "Fixed dialogue toggle reused a stale layout");
     require(appearance::bookDefaults({}).value("paragraph_indent").toInt() == -1,
             "Paragraph indentation no longer defaults to Publisher");
     for (int percent : { -1, 0, 100, 300 }) {
