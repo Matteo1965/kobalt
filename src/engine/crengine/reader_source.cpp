@@ -34,14 +34,16 @@ lString32 cre(const QString &s)
     return Utf8ToUnicode(s.toUtf8().constData());
 }
 
-// Normalize missing dialogue spacing without flattening inline styles. The
-// native formatter separately locks the natural gap across all source runs.
+// Normalize leading marker spaces in the DOM without flattening inline
+// styles or altering non-leading NBSPs. CREngine locks the measured gap.
 void repairLeadingDialogueSpace(ldomDocument *doc)
 {
     if (!doc || !doc->getRootNode())
         return;
     const auto pId = doc->getElementNameIndex("p");
     const auto liId = doc->getElementNameIndex("li");
+    static const QRegularExpression leading(
+        QStringLiteral("^([ \\t]*)([\\x{2013}\\x{2014}\\x{2022}-]|[0-9]+(?:\\.\\)|[.)])|[A-Za-z](?:\\.\\)|\\)))([ \\x{00a0}\\x{202f}\\x{2009}]*)(?=\\S)"));
     QVector<ldomNode *> pending{doc->getRootNode()};
     while (!pending.isEmpty()) {
         auto *node = pending.takeLast();
@@ -56,39 +58,20 @@ void repairLeadingDialogueSpace(ldomDocument *doc)
                                style->white_space == css_ws_pre_wrap ||
                                css_wm_is_vertical(style->writing_mode)))
             continue;
-        // Only examine the first two meaningful characters in source order.
-        // Do not walk into a second block, image, explicit break or drop-cap box.
+        struct Run { ldomNode *node; int start; int length; };
+        QVector<Run> mapping;
         QVector<ldomNode *> runs;
         for (int i = node->getChildCount() - 1; i >= 0; --i)
             runs.append(node->getChildNode(i));
-        ldomNode *markerNode = nullptr;
-        int markerOffset = -1;
-        QChar marker, next;
-        bool foundNext = false;
-        while (!runs.isEmpty() && !foundNext) {
+        QString prefix;
+        while (!runs.isEmpty() && prefix.size() < 64) {
             auto *item = runs.takeLast();
             if (!item)
                 continue;
             if (item->isText()) {
-                const auto value = qstring(item->getText());
-                for (int j = 0; j < value.size(); ++j) {
-                    const auto ch = value.at(j);
-                    if (!markerNode) {
-                        if (ch.isSpace())
-                            continue;
-                        if (ch != QChar(0x2013) && ch != QChar(0x2014) && ch != QChar('-'))
-                            break;
-                        markerNode = item;
-                        markerOffset = j;
-                        marker = ch;
-                    } else {
-                        next = ch;
-                        foundNext = true;
-                        break;
-                    }
-                }
-                if (!markerNode && !value.trimmed().isEmpty())
-                    break;
+                const auto value = qstring(item->getText()).left(64 - prefix.size());
+                mapping.append({item, int(prefix.size()), int(value.size())});
+                prefix += value;
             } else if (item->isElement()) {
                 const auto name = qstring(item->getNodeName());
                 if (name != "span" && name != "a" && name != "b" && name != "strong" &&
@@ -99,18 +82,33 @@ void repairLeadingDialogueSpace(ldomDocument *doc)
                     runs.append(item->getChildNode(j));
             }
         }
-        if (!markerNode || !foundNext)
+        const auto match = leading.match(prefix);
+        if (!match.hasMatch())
             continue;
-        // Do not convert a leading negative number or hyphenated word.
-        if (marker == QChar('-') && !next.isSpace())
+        const auto marker = match.captured(2);
+        const int markerStart = match.capturedStart(2);
+        const int gapStart = match.capturedStart(3);
+        const int gapLength = match.capturedLength(3);
+        // Missing whitespace is repaired only after en/em dashes; do not
+        // change negative numbers, decimal numbers or hyphenated words.
+        if (gapLength == 0 && marker != QStringLiteral("–") && marker != QStringLiteral("—"))
             continue;
-        auto value = qstring(markerNode->getText());
-        if (marker == QChar('-'))
-            value[markerOffset] = QChar(0x2013);
-        if (!next.isSpace())
-            value.insert(markerOffset + 1, QChar(' '));
-        if (value != qstring(markerNode->getText()))
-            markerNode->modify()->setText(cre(value));
+        for (const auto &run : mapping) {
+            auto value = qstring(run.node->getText());
+            const auto original = value;
+            if (marker == QStringLiteral("-") && markerStart >= run.start &&
+                markerStart < run.start + run.length)
+                value[markerStart - run.start] = QChar(0x2013);
+            for (int pos = gapStart; pos < gapStart + gapLength; ++pos) {
+                if (pos >= run.start && pos < run.start + run.length)
+                    value[pos - run.start] = QChar(' ');
+            }
+            if (gapLength == 0 && gapStart - 1 >= run.start &&
+                gapStart - 1 < run.start + run.length)
+                value.insert(gapStart - run.start, QChar(' '));
+            if (value != original)
+                run.node->modify()->setText(cre(value));
+        }
     }
 }
 

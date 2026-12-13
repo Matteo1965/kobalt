@@ -1,33 +1,41 @@
 --- a/crengine/src/lvtextfm.cpp
 +++ b/crengine/src/lvtextfm.cpp
-@@ -4434,7 +4434,8 @@
-                             word->min_width = word->width;
+@@ -4761,7 +4761,8 @@
+                                 trimVerticalLineEndSpaces(srcline, word);
                          }
                      }
--                    else if ( !firstWord && m_flags[wstart] & LCHAR_IS_SPACE ) {
-+                    else if ( !firstWord && (m_flags[wstart] & LCHAR_IS_SPACE) &&
-+                              !(m_flags[wstart] & LCHAR_LOCKED_SPACING) ) {
+-                    else if ( !firstWord && fmt->m_flags[wstart] & LCHAR_IS_SPACE ) {
++                    else if ( !firstWord && (fmt->m_flags[wstart] & LCHAR_IS_SPACE) &&
++                              !(fmt->m_flags[wstart] & LCHAR_LOCKED_SPACING) ) {
                          // Current word starts with a space (looks like this should not happen):
                          // we can increase the space between previous word and this one if needed
-                         //if ( word->t.len<2 || m_text[i-1]!=UNICODE_NO_BREAK_SPACE || m_text[i-2]!=UNICODE_NO_BREAK_SPACE)
-@@ -4905,7 +4906,8 @@
-     }
- 
-     int getMaxCondensedSpaceTruncation(int pos) {
--        if (pos<0 || pos>=m_length || !(m_flags[pos] & LCHAR_IS_SPACE))
-+        if (pos<0 || pos>=m_length || !(m_flags[pos] & LCHAR_IS_SPACE) ||
-+            (m_flags[pos] & LCHAR_LOCKED_SPACING))
+                         //if ( word->t.len<2 || fmt->m_text[i-1]!=UNICODE_NO_BREAK_SPACE || fmt->m_text[i-2]!=UNICODE_NO_BREAK_SPACE)
+@@ -5238,7 +5239,8 @@
+ // (~line 4640 pre-f8b0bbe1).  Member -> free function as above.
+ // -----------------------------------------------------------------------------
+ int getMaxCondensedSpaceTruncation(LVFormatter* fmt, int pos) {
+-        if (pos<0 || pos>=fmt->m_length || !(fmt->m_flags[pos] & LCHAR_IS_SPACE))
++        if (pos<0 || pos>=fmt->m_length || !(fmt->m_flags[pos] & LCHAR_IS_SPACE) ||
++            (fmt->m_flags[pos] & LCHAR_LOCKED_SPACING))
              return 0;
-         if (m_pbuffer->min_space_condensing_percent==100)
+         if (fmt->m_pbuffer->min_space_condensing_percent==100)
              return 0;
-@@ -4956,7 +4958,90 @@
-     }
- 
-     /// Split paragraph into lines
--    void processParagraph( int start, int end, bool isLastPara )
+@@ -5427,15 +5429,99 @@
+ // 4692 pre-f8b0bbe1).  Member -> free function as above.  The vertical-mode
+ // sibling is processParagraphVertical in lvtextfm_vert.cpp.
+ // -----------------------------------------------------------------------------
+-void processParagraphHorizontal( LVFormatter* fmt, int start, int end, bool isLastPara )
+-    {
+-        TR("processParagraph(%d, %d)", start, end);
+-        // ensure buffer size is ok for paragraph
+-        fmt->allocate( start, end );
+-        // copy paragraph text to buffer
+-        fmt->copyText( start, end );
+-        // measure paragraph text
+-        fmt->measureText();
 +    // CPHUN-224 / Metalio 059: recognize leading markers in the logical
 +    // character buffer, irrespective of inline style/source token boundaries.
-+    void lockHungarianLeadingGap() {
++    static void lockHungarianLeadingGap(LVFormatter* fmt) {
 +        auto gapChar = [](lChar32 c) {
 +            return c == ' ' || c == 0x00A0 || c == 0x202F || c == 0x2009;
 +        };
@@ -36,91 +44,88 @@
 +            return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
 +        };
 +        auto usable = [&](int p) {
-+            return p < m_length && !(m_flags[p] & LCHAR_IS_OBJECT) &&
-+                   !(m_srcs[p]->flags & LTEXT_FLAG_PREFORMATTED);
++            return p < fmt->m_length && !(fmt->m_flags[p] & LCHAR_IS_OBJECT) &&
++                   !(fmt->m_srcs[p]->flags & LTEXT_FLAG_PREFORMATTED);
 +        };
 +        int first = 0;
-+        while (usable(first) && gapChar(m_text[first]) &&
-+               (m_flags[first] & LCHAR_IS_COLLAPSED_SPACE))
++        while (usable(first) && gapChar(fmt->m_text[first]) &&
++               (fmt->m_flags[first] & LCHAR_IS_COLLAPSED_SPACE))
 +            ++first;
 +        if (!usable(first))
 +            return;
 +        int end = first;
-+        const lChar32 c = m_text[end++];
++        const lChar32 c = fmt->m_text[end++];
 +        if (c == 0x2013 || c == 0x2014 || c == '-' || c == 0x2022) {
 +            // Single-character dialogue or bullet.
 +        } else if (digit(c)) {
-+            while (usable(end) && digit(m_text[end]))
++            while (usable(end) && digit(fmt->m_text[end]))
 +                ++end;
-+            if (!usable(end) || (m_text[end] != '.' && m_text[end] != ')'))
++            if (!usable(end) || (fmt->m_text[end] != '.' && fmt->m_text[end] != ')'))
 +                return;
-+            if (m_text[end++] == '.' && usable(end) && m_text[end] == ')')
++            if (fmt->m_text[end++] == '.' && usable(end) && fmt->m_text[end] == ')')
 +                ++end;
 +        } else if (alpha(c)) {
 +            if (!usable(end))
 +                return;
-+            if (m_text[end] == ')')
++            if (fmt->m_text[end] == ')')
 +                ++end;
-+            else if (m_text[end] == '.' && usable(end + 1) && m_text[end + 1] == ')')
++            else if (fmt->m_text[end] == '.' && usable(end + 1) && fmt->m_text[end + 1] == ')')
 +                end += 2;
 +            else
 +                return;
 +        } else {
 +            return;
 +        }
-+        if (!usable(end) || !gapChar(m_text[end]))
++        if (!usable(end) || !gapChar(fmt->m_text[end]))
 +            return;
 +        const int gap = end;
-+        while (usable(end) && gapChar(m_text[end]))
++        while (usable(end) && gapChar(fmt->m_text[end]))
 +            ++end;
-+        if (!usable(end) || (m_flags[end] & LCHAR_IS_TO_IGNORE))
++        if (!usable(end) || (fmt->m_flags[end] & LCHAR_IS_TO_IGNORE))
 +            return;
 +        // A single natural-width space, irrespective of the selected word
 +        // spacing percent, NBSP/NNBSP/thin-space glyph width or duplicates.
-+        LVFont * font = (LVFont *)m_srcs[gap]->t.font;
++        LVFont * font = (LVFont *)fmt->m_srcs[gap]->t.font;
 +        if (!font)
 +            return;
-+        const int before = gap ? m_widths[gap - 1] : 0;
++        const int before = gap ? fmt->m_advance[gap - 1] : 0;
 +        const int width = font->getCharWidth(' ');
 +        if (width <= 0)
 +            return;
-+        const int oldEnd = m_widths[end - 1];
++        const int oldEnd = fmt->m_advance[end - 1];
 +        const int newEnd = before + width;
 +        const int delta = newEnd - oldEnd;
 +        for (int j = gap; j < end; ++j) {
-+            m_widths[j] = newEnd;
++            fmt->m_advance[j] = newEnd;
 +            if (j == gap) {
-+                m_flags[j] &= ~LCHAR_IS_COLLAPSED_SPACE;
-+                m_flags[j] |= LCHAR_IS_SPACE;
++                fmt->m_flags[j] &= ~LCHAR_IS_COLLAPSED_SPACE;
++                fmt->m_flags[j] |= LCHAR_IS_SPACE;
 +            } else {
-+                m_flags[j] &= ~LCHAR_IS_SPACE;
-+                m_flags[j] |= LCHAR_IS_COLLAPSED_SPACE;
++                fmt->m_flags[j] &= ~LCHAR_IS_SPACE;
++                fmt->m_flags[j] |= LCHAR_IS_COLLAPSED_SPACE;
 +            }
 +        }
-+        for (int j = end; j < m_length; ++j)
-+            m_widths[j] += delta;
++        for (int j = end; j < fmt->m_length; ++j)
++            fmt->m_advance[j] += delta;
 +        // Existing CREngine locks exclude the marker from justification,
 +        // letter tracking, space condensation and cross-run ink correction.
 +        for (int j = first; j < end; ++j) {
-+            m_flags[j] |= LCHAR_LOCKED_SPACING;
-+            m_flags[j] &= ~(LCHAR_ALLOW_WRAP_AFTER | LCHAR_DEPRECATED_WRAP_AFTER |
++            fmt->m_flags[j] |= LCHAR_LOCKED_SPACING;
++            fmt->m_flags[j] &= ~(LCHAR_ALLOW_WRAP_AFTER | LCHAR_DEPRECATED_WRAP_AFTER |
 +                            LCHAR_ALLOW_HYPH_WRAP_AFTER);
 +        }
 +    }
 +
-+    void processParagraph( int start, int end, bool isLastPara )
-     {
-         TR("processParagraph(%d, %d)", start, end);
- 
-@@ -4964,8 +5049,9 @@
-         allocate( start, end );
-         // copy paragraph text to buffer
-         copyText( start, end );
--        // measure paragraph text
--        measureText();
++void processParagraphHorizontal( LVFormatter* fmt, int start, int end, bool isLastPara )
++    {
++        TR("processParagraph(%d, %d)", start, end);
++        // ensure buffer size is ok for paragraph
++        fmt->allocate( start, end );
++        // copy paragraph text to buffer
++        fmt->copyText( start, end );
 +        // measure paragraph text
-+        measureText();
-+        lockHungarianLeadingGap();
- 
++        fmt->measureText();
++        lockHungarianLeadingGap(fmt);
          // We keep as 'para' the first source text, as it carries
          // the text alignment to use with all added lines.
+         src_text_fragment_t * para = &fmt->m_pbuffer->srctext[start];
