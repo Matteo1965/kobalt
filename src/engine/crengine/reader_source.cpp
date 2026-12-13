@@ -690,9 +690,10 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
                                                                                   : cacheBytes_)));
     } else
         properties->setString(DOC_PROP_FILE_NAME, lString32(U"publication.epub"));
-    if (!source->parent) {
+    if (!source->parent && !source->contentWrapped) {
         source->container =
                 LVContainerRef(new ContentContainer(source->container, std::move(skippedFonts)));
+        source->contentWrapped = true;
     }
     OpeningCallback callback(engine_, std::move(progress));
     source_ = std::move(source);
@@ -719,6 +720,7 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
     source_->embeddedFonts = source_->parent ? source_->parent->embeddedFonts : embeddedFontCount();
     applyPublisherFontFallbacks();
     engine_->getDocument()->getProps()->setInt("kobalt.bionic.mode", bionic_ == "bold" ? 1 : 0);
+    engine_->getDocument()->getProps()->setInt("kobalt.fixed.dialogue.gap", fixedDialogueGap_ ? 1 : 0);
     openingTimes_["model_parse_ms"] = double(phase.restart());
     // The package language selects hyphenation patterns and line-breaking
     // rules for text without its own lang attribute.
@@ -741,7 +743,8 @@ bool EngineDocument::openSource(std::shared_ptr<ReaderSource> source, QSize size
             root->initNodeStyleRecursive(nullptr);
             stylesheet->pop();
         }
-        repairLeadingDialogueSpace(document);
+        if (fixedDialogueGap_)
+            repairLeadingDialogueSpace(document);
         markBodyAlignment(document);
         // Preserve the first paragraph's active drop-cap float across a short
         // publisher-created paragraph break by replacing it with <br>.

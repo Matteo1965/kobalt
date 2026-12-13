@@ -93,6 +93,26 @@ int main(int argc, char **argv)
             require(missing.image(0) == reference, "Missing dialogue gap not repaired");
         }
     }
+    {
+        const QByteArray body = "<p>–Firstmarker.</p><p>12.)&#8201;Secondmarker.</p>";
+        const QJsonObject enabled{{ "text_alignment", "left" }, { "fixed_dialogue_gap", true }};
+        auto disabled = enabled;
+        disabled["fixed_dialogue_gap"] = false;
+        EngineDocument toggled(kobalt::test::readerFonts()), originalOff(kobalt::test::readerFonts());
+        open(toggled, body, {}, enabled, { 530, 320 });
+        open(originalOff, body, {}, disabled, { 530, 320 });
+        const auto onImage = toggled.image(0);
+        const auto offImage = originalOff.image(0);
+        require(onImage != offImage, "Fixed dialogue mode did not change missing spacing");
+        require(toggled.applyAppearance({{ "fixed_dialogue_gap", false }})
+                        && !toggled.state().value("fixed_dialogue_gap").toBool()
+                        && toggled.image(0) == offImage,
+                "Disabling fixed dialogue did not restore original source rendering");
+        require(toggled.applyAppearance({{ "fixed_dialogue_gap", true }})
+                        && toggled.state().value("fixed_dialogue_gap").toBool()
+                        && toggled.image(0) == onImage,
+                "Re-enabling fixed dialogue did not restore fixed rendering");
+    }
     const auto anchor = model.position();
     const int pages = model.pages();
     require(model.state().value("justification_tracking").toInt(-1) == 0

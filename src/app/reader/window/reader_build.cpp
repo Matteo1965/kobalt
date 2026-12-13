@@ -1495,6 +1495,9 @@ void Reader::buildSettings()
                                                settingsParagraphSpacing = percent;
                                                settingsParagraphIndent = indent;
                                                showAdvancedText();
+                                           }, settingsFixedDialogueGap, [this](bool enabled) {
+                                               settingsFixedDialogueGap = enabled;
+                                               showAdvancedText();
                                            });
     });
     connect(settings->trackingButton, &QPushButton::clicked, this, [this, settings] {
@@ -1669,6 +1672,7 @@ void Reader::buildSettings()
         settingsVerticalSpacingScope = "all";
         settingsParagraphSpacing = -1;
         settingsParagraphIndent = -1;
+        settingsFixedDialogueGap = true;
         settingsBeautifier = appearance::normalizationPresetSettings("recommended");
         showAdvancedText();
         screenRefreshMode = kobalt::ScreenRefresh::Smart;

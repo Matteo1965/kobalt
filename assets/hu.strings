@@ -575,6 +575,7 @@
 "settings.reverse_swipe_direction" = "Lapozó suhintások megfordítása";
 "settings.reverse_swipe_direction_hint" = "A lapozó suhintások irányát megfordítja, az érintési zónákat nem módosítja.";
 "settings.paragraph_gap" = "Bekezdésköz";
+"settings.fixed_dialogue_gap" = "Fix párbeszédköz";
 "settings.paragraph_indent" = "Első sor behúzása";
 "settings.vertical_spacing" = "Függőleges oldalkitöltés";
 "settings.vertical_spacing_mode" = "Oldalkitöltés";

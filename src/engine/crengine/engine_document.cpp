@@ -476,11 +476,12 @@ void EngineDocument::setDocumentCache(QString directory, QByteArray fingerprint,
 
 QByteArray EngineDocument::documentCachePolicy() const
 {
+    const auto policy = fixedDialogueGap_ ? cachePolicy_ : cachePolicy_ + ":fixed-leading-gap-off-v1";
     // Detect CSS edits for cache reuse only. User CSS is never an installation asset.
     if (userStyleSheet_.isEmpty()) {
-        return cachePolicy_;
+        return policy;
     }
-    return cachePolicy_ + ":user-css-v1:"
+    return policy + ":user-css-v1:"
             + QCryptographicHash::hash(userStyleSheet_, QCryptographicHash::Sha256).toHex();
 }
 
@@ -575,6 +576,7 @@ void EngineDocument::configure(QSize size, const QJsonObject &settings)
             qBound(100, saved.value("line_spacing").toInt(defaultLineSpacing), maximumLineSpacing);
     paragraphSpacing_ = appearance::paragraphSpacing(saved.value("paragraph_spacing"));
     paragraphIndent_ = appearance::paragraphIndent(saved.value("paragraph_indent"));
+    fixedDialogueGap_ = saved.value("fixed_dialogue_gap").toBool(true);
     margin_ = qBound(0, saved.value("margin_pixels").toInt(defaultMarginPixels()),
                      maximumMarginPixels());
     topMargin_ =
@@ -963,6 +965,31 @@ bool EngineDocument::applyAppearance(const QJsonObject &settings, QSize size,
         || (bionic != "off" && bionic != "bold") || (!face.isEmpty() && !fontFaces().contains(face))
         || !fontFaces().contains(defaultFace))
         return false;
+    if (settings.contains("fixed_dialogue_gap") && !settings.value("fixed_dialogue_gap").isBool())
+        return false;
+    const bool fixedDialogueGap = settings.value("fixed_dialogue_gap").toBool(fixedDialogueGap_);
+    if (fixedDialogueGap != fixedDialogueGap_) {
+        // Reparse original text because missing-space repair edits the DOM.
+        if (!source_)
+            return false;
+        auto source = source_;
+        auto previous = state();
+        auto requested = previous;
+        for (auto it = settings.begin(); it != settings.end(); ++it)
+            requested[it.key()] = it.value();
+        const auto anchor = previous.value("position").toString();
+        const int oldPage = page();
+        const auto oldSize = size_;
+        requested.remove("position");
+        QString error;
+        if (!openSource(source, size, requested, &error, std::move(progress))) {
+            openSource(source, oldSize, previous, &error);
+            return false;
+        }
+        if (!anchor.isEmpty() && !goTo(anchor))
+            return go(qBound(0, oldPage, qMax(0, pages() - 1)));
+        return true;
+    }
     const bool bionicChanged = bionic != bionic_;
     // Outline thickness changes pixels only. Keep the formatted page and its anchors.
     const bool thicknessChanged = weight != weight_;
@@ -1731,6 +1758,7 @@ QJsonObject EngineDocument::state() const
               { "line_spacing", spacing_ },
               { "paragraph_spacing", paragraphSpacing_ },
               { "paragraph_indent", paragraphIndent_ },
+              { "fixed_dialogue_gap", fixedDialogueGap_ },
               { "beautifier_initials", beautifierInitials_ },
               { "beautifier_spacing", beautifierSpacing_ },
               { "beautifier_indent", beautifierIndent_ },

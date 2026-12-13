@@ -641,6 +641,7 @@
 "settings.paragraph_spacing_description" = "Values are percentages of the text size: with 12 pt text, a 100% indent is 12 pt. Applies to all books. Headings and special blocks keep their formatting.";
 "settings.paragraph_choices_description" = "Each Publisher choice keeps that part of the book’s formatting. Diagonal lines mark extra space between paragraphs.";
 "settings.paragraph_gap" = "Spacing";
+"settings.fixed_dialogue_gap" = "Fixed dialogue spacing";
 "settings.paragraph_indent" = "First-line indent";
 "settings.paragraph_adjustments_value" = "Gap %1 · Indent %2";
 "reader.margins" = "Horizontal margins: ";

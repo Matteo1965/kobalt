@@ -1726,14 +1726,17 @@ void SettingsPanel::showPageSpacingChoices(int mode, int scope,
 }
 
 void SettingsPanel::showParagraphAdjustments(int spacing, int indent,
-                                             std::function<void(int, int)> chosen)
+                                             std::function<void(int, int)> chosen,
+                                             bool fixedDialogueGap, std::function<void(bool)> fixedChosen)
 {
-    showStylingChoices(AdvancedText::ParagraphSpacing, spacing, {}, {}, indent, std::move(chosen));
+    showStylingChoices(AdvancedText::ParagraphSpacing, spacing, {}, {}, indent, std::move(chosen),
+                       fixedDialogueGap, std::move(fixedChosen));
 }
 
 void SettingsPanel::showStylingChoices(AdvancedText feature, int current,
                                        std::function<void(int)> chosen, const QString &alignment,
-                                       int secondary, std::function<void(int, int)> pairChosen)
+                                       int secondary, std::function<void(int, int)> pairChosen,
+                                       bool fixedDialogueGap, std::function<void(bool)> fixedChosen)
 {
     if (fontDialog)
         return;
@@ -1945,6 +1948,24 @@ void SettingsPanel::showStylingChoices(AdvancedText feature, int current,
         };
         indentSlider->setValue(secondary);
         showIndent(secondary);
+        if (fixedChosen) {
+            auto *label = new ui::InterfaceLabel(strings::get("settings.fixed_dialogue_gap"), area);
+            readerStyle(label, styles::font(chrome::labelText));
+            controls->addWidget(label);
+            auto *segments = new QHBoxLayout;
+            segments->setSpacing(0);
+            controls->addLayout(segments);
+            auto *gapGroup = new QButtonGroup(area);
+            for (int index = 0; index < 2; ++index) {
+                auto *button = segmentButton(area, segments, gapGroup,
+                        index ? "rrFixedDialogueGapOn" : "rrFixedDialogueGapOff",
+                        strings::get(index ? "common.on" : "common.off").toUpper());
+                button->setChecked(bool(index) == fixedDialogueGap);
+                connect(button, &QPushButton::clicked, this, [fixedChosen, index] {
+                    fixedChosen(bool(index));
+                });
+            }
+        }
     } else {
         describe(current);
     }

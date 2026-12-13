@@ -15,5 +15,6 @@ struct ReaderSource
     std::shared_ptr<ResourceCache> resources;
     QMap<QString, qint64> sizes;
     LVContainerRef container;
+    bool contentWrapped = false;
 };
 } // namespace kobalt

@@ -81,7 +81,8 @@ public:
     static QString paragraphSpacingLabel(int percent);
     void showBeautifier(const QJsonObject &current, std::function<void(QJsonObject)> chosen);
     void showPageSpacingChoices(int mode, int scope, std::function<void(int, int)> chosen);
-    void showParagraphAdjustments(int spacing, int indent, std::function<void(int, int)> chosen);
+    void showParagraphAdjustments(int spacing, int indent, std::function<void(int, int)> chosen,
+                                  bool fixedDialogueGap = true, std::function<void(bool)> fixedChosen = {});
     // The sheet stays open while choosing, so each choice can be compared in
     // its preview.
     void showAdvancedTextChoices(AdvancedText feature, int current, std::function<void(int)> chosen,
@@ -154,7 +155,8 @@ protected:
 private:
     void showStylingChoices(AdvancedText feature, int current, std::function<void(int)> chosen,
                             const QString &alignment, int secondary,
-                            std::function<void(int, int)> pairChosen);
+                            std::function<void(int, int)> pairChosen,
+                            bool fixedDialogueGap = true, std::function<void(bool)> fixedChosen = {});
     QWidget *tabRail = nullptr, *optionsColumn = nullptr;
     QLabel *settingsTitle = nullptr;
     ui::CellButton *backButton = nullptr;

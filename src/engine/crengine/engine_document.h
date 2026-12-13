@@ -389,6 +389,7 @@ private:
     int wordSpacing_ = 100;
     int justificationTracking_ = 0;
     bool hangingPunctuation_ = false;
+    bool fixedDialogueGap_ = true;
     QString widowsOrphans_ = "publisher";
     QSize alternateViewport_;
     int alternateColumns_ = 1, alternateColumnSpacing_ = 0, layoutPpi_ = 0;

@@ -20,7 +20,7 @@
              return 0;
          if (fmt->m_pbuffer->min_space_condensing_percent==100)
              return 0;
-@@ -5427,17 +5429,101 @@
+@@ -5427,17 +5429,105 @@
  // 4692 pre-f8b0bbe1).  Member -> free function as above.  The vertical-mode
  // sibling is processParagraphVertical in lvtextfm_vert.cpp.
  // -----------------------------------------------------------------------------
@@ -53,6 +53,10 @@
 +               (fmt->m_flags[first] & LCHAR_IS_COLLAPSED_SPACE))
 +            ++first;
 +        if (!usable(first))
++            return;
++        auto *node = (ldomNode *)fmt->m_srcs[first]->object;
++        if (node && node->getDocument()->getProps()->getIntDef(
++                            "kobalt.fixed.dialogue.gap", 1) == 0)
 +            return;
 +        int end = first;
 +        const lChar32 c = fmt->m_text[end++];

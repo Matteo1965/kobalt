@@ -142,6 +142,7 @@ QJsonObject cleanPreferences(QJsonObject preferences)
                              "show_light_gesture_feedback",
                              "dense_stats_chart",
                              "hanging_punctuation",
+                             "fixed_dialogue_gap",
                              "hide_nonlinear_fragments",
                              "normalize_page_margins",
                              "reduce_chapter_spacing",
@@ -260,6 +261,7 @@ QJsonObject bookDefaults(const QJsonObject &preferences)
     defaults["word_spacing"] = preferences.value("word_spacing").toInt(100);
     defaults["paragraph_spacing"] = paragraphSpacing(preferences.value("paragraph_spacing"));
     defaults["paragraph_indent"] = paragraphIndent(preferences.value("paragraph_indent"));
+    defaults["fixed_dialogue_gap"] = preferences.value("fixed_dialogue_gap").toBool(true);
     defaults["justification_tracking"] = preferences.value("justification_tracking").toInt(0);
     defaults["hanging_punctuation"] = preferences.value("hanging_punctuation").toBool(false);
     defaults["widows_orphans"] = preferences.value("widows_orphans").toString("publisher");
@@ -323,6 +325,7 @@ void applyBookDefaults(QJsonObject &saved, const QJsonObject &defaults)
     saved["word_spacing"] = defaults.value("word_spacing").toInt(100);
     saved["paragraph_spacing"] = paragraphSpacing(defaults.value("paragraph_spacing"));
     saved["paragraph_indent"] = paragraphIndent(defaults.value("paragraph_indent"));
+    saved["fixed_dialogue_gap"] = defaults.value("fixed_dialogue_gap").toBool(true);
     saved["justification_tracking"] = defaults.value("justification_tracking").toInt(0);
     saved["hanging_punctuation"] = defaults.value("hanging_punctuation").toBool(false);
     saved["widows_orphans"] = defaults.value("widows_orphans").toString("publisher");

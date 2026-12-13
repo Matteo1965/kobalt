@@ -515,6 +515,7 @@ void ReaderSession::open(OpenRequest request, std::function<void(OpeningResult)>
                     const auto wordSpacing = saved.value("word_spacing");
                     const auto paragraphSpacing = saved.value("paragraph_spacing");
                     const auto paragraphIndent = saved.value("paragraph_indent");
+                    const bool fixedDialogueGap = saved.value("fixed_dialogue_gap").toBool(true);
                     const auto tracking = saved.value("justification_tracking");
                     const auto hanging = saved.value("hanging_punctuation");
                     const auto widowsOrphans = saved.value("widows_orphans");
@@ -530,6 +531,7 @@ void ReaderSession::open(OpenRequest request, std::function<void(OpeningResult)>
                     saved["word_spacing"] = wordSpacing;
                     saved["paragraph_spacing"] = paragraphSpacing;
                     saved["paragraph_indent"] = paragraphIndent;
+                    saved["fixed_dialogue_gap"] = fixedDialogueGap;
                     saved["justification_tracking"] = tracking;
                     saved["hanging_punctuation"] = hanging;
                     saved["widows_orphans"] = widowsOrphans;
